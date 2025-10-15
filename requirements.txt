@@ -1,0 +1,11 @@
+# Core dependencies
+langchain
+langchain-core
+langchain-openai
+langgraph
+
+# Gherkin parser
+gherkin-official
+
+# Environment variables
+python-dotenv
