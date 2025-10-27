@@ -2,30 +2,52 @@
 State definitions for the Gherkin to SysML pipeline.
 
 This module defines the TypedDict structures used throughout the LangGraph pipeline
-to maintain state and represent the SysML Use Case model.
+to maintain state and represent the Use Case Diagram model.
 """
 
-from typing import TypedDict, List, Dict, Optional
+from typing import TypedDict, List, Dict, Optional, Any
+
+
+class System(TypedDict):
+    """Represents the system (subject) in the Use Case Diagram."""
+    name: str
+    description: str
 
 
 class Actor(TypedDict):
-    """Represents an actor in the SysML Use Case model."""
+    """Represents an actor in the Use Case Diagram."""
+    id: str
     name: str
-    description: Optional[str]
+    type: str  # "primary" or "secondary"
 
 
 class UseCase(TypedDict):
-    """Represents a use case in the SysML Use Case model."""
+    """Represents a use case in the Use Case Diagram."""
+    id: str
     name: str
-    actors: List[str]  # List of actor names involved
-    steps: List[str]   # The Gherkin steps describing the interaction
 
 
-class SysMLModel(TypedDict):
-    """The complete SysML Use Case model."""
-    system_name: str
+class Association(TypedDict):
+    """Represents an association between an actor and a use case."""
+    actor: str  # actor id
+    useCase: str  # use case id
+
+
+class Relationship(TypedDict):
+    """Represents a relationship between use cases."""
+    type: str  # "include" or "extend"
+    source: str  # use case id
+    target: str  # use case id
+    condition: Optional[str]  # optional condition for extend relationships
+
+
+class UseCaseDiagramModel(TypedDict):
+    """The complete Use Case Diagram model."""
+    system: Optional[System]
     actors: List[Actor]
-    use_cases: List[UseCase]
+    useCases: List[UseCase]
+    associations: List[Association]
+    relationships: List[Relationship]
 
 
 class GraphState(TypedDict):
@@ -37,5 +59,6 @@ class GraphState(TypedDict):
     """
     gherkin_content: str
     parsed_gherkin_ast: Optional[Dict]  # AST from the Gherkin parser
-    sysml_model: SysMLModel
+    feature_object: Optional[Dict[str, Any]]  # Simplified feature object without tables
+    use_case_model: UseCaseDiagramModel
     error_message: Optional[str]

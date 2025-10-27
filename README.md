@@ -1,6 +1,6 @@
 # Gherkin to SysML Use Case Model Pipeline
 
-A robust LangGraph pipeline that transforms Gherkin `.feature` files into structured JSON objects representing SysML Use Case models.
+A LangGraph pipeline that transforms Gherkin `.feature` files into structured JSON objects representing SysML Use Case models.
 
 ## Features
 

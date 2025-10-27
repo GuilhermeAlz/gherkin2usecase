@@ -1,5 +1,5 @@
 """
-Main entry point for the Gherkin to SysML pipeline.
+Main entry point for the Gherkin to Use Case Diagram pipeline.
 
 Usage:
     python main.py <path_to_feature_file> [--output <output_file>]
@@ -18,8 +18,8 @@ from dotenv import load_dotenv
 # Add src directory to Python path
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
-from graph import graph
-from state import GraphState
+from src.graph import graph
+from src.state import GraphState
 
 
 def load_gherkin_file(file_path: str) -> str:
@@ -43,48 +43,62 @@ def load_gherkin_file(file_path: str) -> str:
         sys.exit(1)
 
 
-def save_output(sysml_model: dict, output_path: str) -> None:
+def save_output(use_case_model: dict, output_path: str) -> None:
     """
-    Save the SysML model to a JSON file.
+    Save the Use Case Diagram model to a JSON file.
     
     Args:
-        sysml_model: The generated SysML model dictionary
+        use_case_model: The generated Use Case Diagram model dictionary
         output_path: Path to save the JSON file
     """
     try:
         with open(output_path, 'w', encoding='utf-8') as f:
-            json.dump(sysml_model, f, indent=2, ensure_ascii=False)
+            json.dump(use_case_model, f, indent=2, ensure_ascii=False)
         print(f"\n💾 Output saved to: {output_path}")
     except Exception as e:
         print(f"❌ Error saving output: {e}")
 
 
-def print_model_summary(sysml_model: dict) -> None:
+def print_model_summary(use_case_model: dict) -> None:
     """
-    Print a formatted summary of the generated SysML model.
+    Print a formatted summary of the generated Use Case Diagram model.
     
     Args:
-        sysml_model: The generated SysML model dictionary
+        use_case_model: The generated Use Case Diagram model dictionary
     """
     print("\n" + "="*60)
-    print("📊 SYSML USE CASE MODEL SUMMARY")
+    print("📊 USE CASE DIAGRAM MODEL SUMMARY")
     print("="*60)
     
-    print(f"\n🏗️  System: {sysml_model.get('system_name', 'N/A')}")
+    # Print system
+    system = use_case_model.get('system', {})
+    if system:
+        print(f"\n🏗️  System: {system.get('name', 'N/A')}")
+        print(f"   Description: {system.get('description', 'N/A')}")
     
-    print(f"\n👥 Actors ({len(sysml_model.get('actors', []))}):")
-    for actor in sysml_model.get('actors', []):
-        print(f"  • {actor['name']}")
-        if actor.get('description'):
-            print(f"    └─ {actor['description']}")
+    # Print actors
+    print(f"\n👥 Actors ({len(use_case_model.get('actors', []))}):")
+    for actor in use_case_model.get('actors', []):
+        print(f"  • {actor['name']} (id: {actor['id']}, type: {actor['type']})")
     
-    print(f"\n📋 Use Cases ({len(sysml_model.get('use_cases', []))}):")
-    for i, uc in enumerate(sysml_model.get('use_cases', []), 1):
-        print(f"\n  {i}. {uc['name']}")
-        print(f"     Actors: {', '.join(uc['actors'])}")
-        print(f"     Steps ({len(uc['steps'])}):")
-        for step in uc['steps']:
-            print(f"       • {step}")
+    # Print use cases
+    print(f"\n📋 Use Cases ({len(use_case_model.get('useCases', []))}):")
+    for i, uc in enumerate(use_case_model.get('useCases', []), 1):
+        print(f"  {i}. {uc['name']} (id: {uc['id']})")
+    
+    # Print associations
+    print(f"\n🔗 Associations ({len(use_case_model.get('associations', []))}):")
+    for assoc in use_case_model.get('associations', []):
+        print(f"  • {assoc['actor']} → {assoc['useCase']}")
+    
+    # Print relationships
+    relationships = use_case_model.get('relationships', [])
+    if relationships:
+        print(f"\n🔀 Relationships ({len(relationships)}):")
+        for rel in relationships:
+            rel_type = rel['type']
+            condition = f" (condition: {rel['condition']})" if rel.get('condition') else ""
+            print(f"  • {rel['source']} --{rel_type}--> {rel['target']}{condition}")
     
     print("\n" + "="*60)
 
@@ -93,7 +107,7 @@ def main():
     """Main execution function."""
     # Parse command-line arguments
     parser = argparse.ArgumentParser(
-        description="Transform Gherkin feature files into SysML Use Case models"
+        description="Transform Gherkin feature files into Use Case Diagram models"
     )
     parser.add_argument(
         "feature_file",
@@ -107,10 +121,10 @@ def main():
     
     args = parser.parse_args()
     
-    # Load environment variables (for OpenAI API key)
+    # Load environment variables (for Ford LLM credentials)
     load_dotenv()
     
-    print("🚀 Starting Gherkin to SysML Pipeline")
+    print("🚀 Starting Gherkin to Use Case Diagram Pipeline")
     print("="*60)
     
     # Load the Gherkin file
@@ -122,10 +136,13 @@ def main():
     initial_state: GraphState = {
         "gherkin_content": gherkin_content,
         "parsed_gherkin_ast": None,
-        "sysml_model": {
-            "system_name": "",
+        "feature_object": None,
+        "use_case_model": {
+            "system": None,
             "actors": [],
-            "use_cases": []
+            "useCases": [],
+            "associations": [],
+            "relationships": []
         },
         "error_message": None
     }
@@ -140,20 +157,20 @@ def main():
             print(f"\n❌ Pipeline failed: {result['error_message']}")
             sys.exit(1)
         
-        # Extract the final SysML model
-        sysml_model = result.get("sysml_model", {})
+        # Extract the final Use Case Diagram model
+        use_case_model = result.get("use_case_model", {})
         
         # Print summary
-        print_model_summary(sysml_model)
+        print_model_summary(use_case_model)
         
         # Save output if requested
         if args.output:
-            save_output(sysml_model, args.output)
+            save_output(use_case_model, args.output)
         else:
             # Generate default output filename
             feature_name = Path(feature_path).stem
-            output_path = f"{feature_name}_sysml.json"
-            save_output(sysml_model, output_path)
+            output_path = f"{feature_name}_usecase.json"
+            save_output(use_case_model, output_path)
         
         print("\n✅ Pipeline completed successfully!")
         
